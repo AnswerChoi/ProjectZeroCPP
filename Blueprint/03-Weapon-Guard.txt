@@ -1,0 +1,28 @@
+Begin Object Class=/Script/BlueprintGraph.K2Node_IfThenElse Name="K2Node_IfThenElse_0"
+   NodePosX=528
+   NodePosY=0
+   NodeGuid=CD9631B22ED65756B0E3116D051971C0
+   CustomProperties Pin (PinId=94B59205DC3C58DF8BA132600A3C4971,PinName="execute",PinType.PinCategory="exec",)
+   CustomProperties Pin (PinId=6B049E07934C5978A8EF12D82EDC72CC,PinName="Condition",PinType.PinCategory="bool",LinkedTo=(K2Node_CallFunction_2 FD15969F66085E80B7847C60B326A76D,),)
+   CustomProperties Pin (PinId=B7F86233638856F28075EA74F24D1670,PinName="then",Direction="EGPD_Output",PinType.PinCategory="exec",)
+   CustomProperties Pin (PinId=CE382C56AEB35F74901AC49C3A9DE837,PinName="else",Direction="EGPD_Output",PinType.PinCategory="exec",)
+End Object
+Begin Object Class=/Script/BlueprintGraph.K2Node_VariableGet Name="K2Node_VariableGet_1"
+   VariableReference=(MemberName="CurrentBullets",bSelfContext=True)
+   NodePosX=0
+   NodePosY=144
+   NodeGuid=0BAB6567E2C2514D8A855C6B1FCB59D4
+   CustomProperties Pin (PinId=F13E77165E125675BCAAE5FAA2C086BB,PinName="CurrentBullets",Direction="EGPD_Output",PinType.PinCategory="int",LinkedTo=(K2Node_CallFunction_2 98A6FF03932E52AEB92020F54BE2E9BE,),)
+   CustomProperties Pin (PinId=014BC5681A8E54878365BDB36A0FE640,PinName="self",PinType.PinCategory="object",PinType.PinSubCategory="self",bHidden=True,)
+End Object
+Begin Object Class=/Script/BlueprintGraph.K2Node_CallFunction Name="K2Node_CallFunction_2"
+   FunctionReference=(MemberParent="/Script/CoreUObject.Class'/Script/Engine.KismetMathLibrary'",MemberName="Greater_IntInt")
+   bDefaultsToPureFunc=True
+   NodePosX=240
+   NodePosY=144
+   NodeGuid=565EF8DFBF7B5BC6A0A7133ECD3FD546
+   CustomProperties Pin (PinId=BD430E731C4E5441B6A3734149D15529,PinName="self",PinType.PinCategory="object",PinType.PinSubCategoryObject="/Script/CoreUObject.Class'/Script/Engine.KismetMathLibrary'",bHidden=True,)
+   CustomProperties Pin (PinId=98A6FF03932E52AEB92020F54BE2E9BE,PinName="A",PinType.PinCategory="int",LinkedTo=(K2Node_VariableGet_1 F13E77165E125675BCAAE5FAA2C086BB,),)
+   CustomProperties Pin (PinId=C17430D9A9AE5406804AAC4A6E38FD2A,PinName="B",PinType.PinCategory="int",DefaultValue="0",)
+   CustomProperties Pin (PinId=FD15969F66085E80B7847C60B326A76D,PinName="ReturnValue",Direction="EGPD_Output",PinType.PinCategory="bool",LinkedTo=(K2Node_IfThenElse_0 6B049E07934C5978A8EF12D82EDC72CC,),)
+End Object

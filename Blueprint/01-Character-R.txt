@@ -1,0 +1,22 @@
+Begin Object Class=/Script/BlueprintGraph.K2Node_InputKey Name="K2Node_InputKey_0"
+   InputKey=R
+   NodePosX=0
+   NodePosY=0
+   NodeGuid=301D8EECAD4A5011A38440D05CC02ED9
+   CustomProperties Pin (PinId=BFC3D8FC61AB5437893D07BDF362CFFD,PinName="Pressed",Direction="EGPD_Output",PinType.PinCategory="exec",LinkedTo=(K2Node_CallFunction_1 F50B3F375E635CF789349D2B57333B32,),)
+   CustomProperties Pin (PinId=3755712E3DB7542C8BB8AE57C83CBA03,PinName="Released",Direction="EGPD_Output",PinType.PinCategory="exec",)
+   CustomProperties Pin (PinId=15D35B2CE9515D7B954A48A47DF8DE6D,PinName="Key",Direction="EGPD_Output",PinType.PinCategory="struct",PinType.PinSubCategoryObject="/Script/CoreUObject.ScriptStruct'/Script/InputCore.Key'",)
+End Object
+Begin Object Class=/Script/BlueprintGraph.K2Node_CallFunction Name="K2Node_CallFunction_1"
+   FunctionReference=(MemberParent="/Script/CoreUObject.Class'/Script/Engine.KismetSystemLibrary'",MemberName="PrintString")
+   NodePosX=320
+   NodePosY=0
+   NodeGuid=24864BE5CAB1559592E2475DAE7E5B00
+   CustomProperties Pin (PinId=F50B3F375E635CF789349D2B57333B32,PinName="execute",PinType.PinCategory="exec",LinkedTo=(K2Node_InputKey_0 BFC3D8FC61AB5437893D07BDF362CFFD,),)
+   CustomProperties Pin (PinId=F1371F89CFB150B4A940E018F429CF03,PinName="then",Direction="EGPD_Output",PinType.PinCategory="exec",)
+   CustomProperties Pin (PinId=5E26429A0C71583D9EFB6CB6AAFBA5AC,PinName="self",PinType.PinCategory="object",PinType.PinSubCategoryObject="/Script/CoreUObject.Class'/Script/Engine.KismetSystemLibrary'",bHidden=True,)
+   CustomProperties Pin (PinId=ABB25D19078752159DE7541CD6A9BD49,PinName="WorldContextObject",PinType.PinCategory="object",PinType.PinSubCategoryObject="/Script/CoreUObject.Class'/Script/CoreUObject.Object'",bHidden=True,)
+   CustomProperties Pin (PinId=4D3B8C4A28A85A3A9F9DAAD56CEB8C1A,PinName="InString",PinType.PinCategory="string",DefaultValue="R input OK",)
+   CustomProperties Pin (PinId=0994E488CA3554F792473851C51519FC,PinName="bPrintToScreen",PinType.PinCategory="bool",DefaultValue="true",)
+   CustomProperties Pin (PinId=83B9B118D5E55E5AB7D4FF5E25A56B39,PinName="bPrintToLog",PinType.PinCategory="bool",DefaultValue="true",)
+End Object
