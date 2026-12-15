@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ProjectZeroCPP · 수동 재장전</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10151b;color:#e7edf4;font:16px/1.7 system-ui,sans-serif}main{width:min(92%,680px);margin:8vh auto;padding:32px;border-top:4px solid #ffd04d;background:#1b222b}h1{font-size:26px;line-height:1.35}small{color:#ffd04d;font-weight:700;letter-spacing:2px}p{color:#c1cbd7}code{color:#fff}label{display:block;margin-top:24px}input{max-width:100%;padding:14px 0}input::file-selector-button,a{background:#ffd04d;color:#161b21;padding:12px 16px;border:0;border-radius:5px;font-weight:bold;cursor:pointer;text-decoration:none}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 monospace;margin:16px 0 24px}footer{font-size:14px;color:#acbdcc;margin-top:24px}
+</style>
+<main><small>PROJECT ZERO / C++</small>
+<h1>R키 재장전 적용 파일 만들기</h1>
+<p>PC의 게임 프로젝트에서 <code>Source → ProjectZeroCPP → Variant_Shooter</code> 폴더를 선택하세요. 브라우저가 폴더 업로드 여부를 물어볼 수 있습니다. 파일은 이 페이지 안에서만 처리하며 원본은 그대로 둡니다.</p>
+<label for="folder">1. 원본 소스 폴더 선택</label>
+<input id="folder" type="file" webkitdirectory multiple>
+<pre id="status" role="status">폴더 선택을 기다리고 있습니다.</pre>
+<a id="save" hidden download="ProjectZeroCPP-R-Reload.zip">2. 수정본 ZIP 저장</a>
+<footer>3. 원본 Source를 백업하고 에디터를 닫으세요. 압축을 푼 뒤 Source를 ProjectZeroCPP.uproject 옆에 병합하세요. Visual Studio 프로젝트 파일을 다시 생성한 다음 ProjectZeroCPP를 빌드하세요.</footer>
+</main>
+<script>
+// The file input is read locally. The original directory is never modified.
+function transform(files, cpp, header) {
+  const fail = msg => { throw new Error(msg); };
+  function unique(t, re, label) {
+    const found = [...t.matchAll(re)];
+    if (found.length !== 1) fail(label + ' 위치를 하나로 확인할 수 없습니다. 해당 파일을 확인해 주세요.');
+    return found[0];
+  }
+  function insert(t, pos, part) { return t.slice(0, pos) + part + t.slice(pos); }
+  function body(t, name) {
+    const m = unique(t, new RegExp('^\\s*void\\s+' + name + '\\s*\\(([^)]*)\\)\\s*\\{','gm'), name);
+    return {pos: m.index + m[0].length, args:m[1]};
+  }
+  function addToClass(t, name, decl) {
+    const m = unique(t, new RegExp('^\\s*class\\s+(?:\\w+_API\\s+)?'+name+'\\s*:[^{;]+\\{\\s*GENERATED_BODY\\s*\\(\\s*\\)\\s*;?', 'gm'), name);
+    const end = m.index + m[0].trimEnd().length;
+    // Preserve the previous implicit access level in a class.
+    const tail = t.slice(end);
+    const restore = /^\s*(?:public|protected|private)\s*:/.test(tail) || decl.includes('private:') ? '' : '\nprivate:';
+    return insert(t, end, '\n' + decl + restore + '\n');
+  }
+  const [cc, ch, wc, wh] = ['ShooterCharacter.cpp','ShooterCharacter.h','ShooterWeapon.cpp','ShooterWeapon.h'];
+  const source = {};
+  for(const name of [cc, ch, wc, wh]) {
+    if (!files[name]) fail(name + ' 파일이 없습니다. Variant_Shooter 폴더를 선택해 주세요.');
+    source[name] = files[name].replace(/\r\n/g,'\n');
+    if (/RequestManualReload|ManualReloadTimer|ConsumeRoundAndUpdateHUD/.test(source[name])) fail(name + ' 파일에 이미 변경 사항이 있습니다.');
+  }
+  if (files['ManualReload.h'] || files['ManualReload.cpp']) fail('기존 ManualReload 파일을 보호하기 위해 중단했습니다.');
+  let c = source[cc], h = source[ch], w = source[wc], u = source[wh];
+  if (!/AShooterWeapon::FireProjectile/.test(w) || !/\bPawnOwner\b/.test(w) ||
+      !/\bRefireTimer\b/.test(u) || !/\bWeaponOwner\b/.test(w)) fail('예상한 UE 슈터 템플릿과 다릅니다. ShooterWeapon.h와 .cpp를 확인해 주세요.');
+  const weapons = [...h.matchAll(/\b(?:TObjectPtr\s*<\s*(?:class\s+)?AShooterWeapon\s*>|AShooterWeapon\s*\*)\s*(\w+)\s*(?:=[^;]+)?;/g)].map(x=>x[1]);
+  const equipped = weapons.find(n => /^(CurrentWeapon|EquippedWeapon|ActiveWeapon)$/.test(n));
+  if (!equipped) fail('ShooterCharacter.h에서 현재 장착한 AShooterWeapon 변수를 찾지 못했습니다.');
+  cpp = cpp.replace(/\bCurrentWeapon\b/g, equipped);
+
+  const fire = body(w, 'AShooterWeapon::Fire');
+  const projectile = body(w, 'AShooterWeapon::FireProjectile');
+  if (!/FireProjectile\s*\(/.test(w.slice(fire.pos).split(/\n\}/)[0])) fail('Fire()의 호출 흐름을 확인해 주세요.');
+  const consumption = unique(w, /--\s*CurrentBullets\s*;\s*(?:\/\/[^\n]*\n\s*)*if\s*\(\s*CurrentBullets\s*<=\s*0\s*\)\s*\{\s*CurrentBullets\s*=\s*MagazineSize\s*;\s*\}\s*(?:\/\/[^\n]*\n\s*)*WeaponOwner\s*->\s*UpdateWeaponHUD\s*\(\s*CurrentBullets\s*,\s*MagazineSize\s*\)\s*;/g,'FireProjectile()의 기본 자동 충전 코드');
+  if (consumption.index < projectile.pos || consumption.index > w.indexOf('\n}',projectile.pos)) fail('탄약 처리 위치가 예상과 다릅니다.');
+  w = w.replace(consumption[0],'ConsumeRoundAndUpdateHUD();');
+  w = insert(w,body(w,'AShooterWeapon::Fire').pos,'\n\tif (!CanFireWithAmmo())\n\t{\n\t\tbIsFiring = false;\n\t\treturn;\n\t}\n');
+  const deactivate = body(w, 'AShooterWeapon::(?:DeactivateWeapon|Deactivate|UnequipWeapon|OnUnequip)');
+  w = insert(w,deactivate.pos,'\n\tCancelManualReload();');
+  u = addToClass(u, 'AShooterWeapon', [
+    'public:', '\tvoid RequestManualReload();','',
+    'private:', '\tFTimerHandle ManualReloadTimer;', '\tvoid FinishManualReload();',
+    '\tvoid CancelManualReload();', '\tbool CanFireWithAmmo() const;', '\tvoid ConsumeRoundAndUpdateHUD();'
+  ].join('\n'));
+
+  let setupDecl = '';
+  if (!/\bAShooterCharacter::SetupPlayerInputComponent\s*\(/.test(c)) {
+    if (/\bSetupPlayerInputComponent\s*\(/.test(h)) fail('SetupPlayerInputComponent 선언에 대응하는 구현이 없습니다.');
+    setupDecl = '\n\tvirtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;';
+    c += '\nvoid AShooterCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)\n{\n\tSuper::SetupPlayerInputComponent(PlayerInputComponent);\n}\n';
+  }
+  h = addToClass(h,'AShooterCharacter','protected:\n\tvoid RequestManualReload();'+setupDecl);
+  const setup = body(c,'AShooterCharacter::SetupPlayerInputComponent');
+  const input = setup.args.match(/UInputComponent\s*\*\s*(\w+)\s*$/);
+  if(!input) fail('SetupPlayerInputComponent 매개변수를 확인해 주세요.');
+  const bind = input[1]+'->BindKey(EKeys::R, IE_Pressed, this, &AShooterCharacter::RequestManualReload);';
+  const old = /\b\w+\s*->\s*BindKey\s*\(\s*EKeys::R\s*,\s*IE_Pressed\s*,\s*this\s*,\s*&AShooterCharacter::OnReloadPressed\s*\)\s*;/g;
+  const oldCount = [...c.matchAll(old)].length;
+  if (oldCount > 1 || /\bEKeys::R\b|\bIA_Reload\b/.test(c.replace(old,''))) fail('기존 R키 또는 재장전 바인딩을 확인해 주세요. 중복 연결을 막기 위해 중단했습니다.');
+  if (oldCount === 1) c = c.replace(old, s=>s.replace('::OnReloadPressed','::RequestManualReload'));
+  else {
+    const after = unique(c, /Super::SetupPlayerInputComponent\s*\(\s*\w+\s*\)\s*;/g, 'Super::SetupPlayerInputComponent');
+    if (after.index < setup.pos || after.index > c.indexOf('\n}', setup.pos)) fail('입력 초기화 위치를 확인해 주세요.');
+    c = insert(c,after.index+after[0].length,'\n\t'+bind);
+  }
+  const inc = unique(c,/^#include\s+"(?:[^"\n]*\/)?ShooterCharacter\.h"/gm,'ShooterCharacter.h include');
+  const headers = ['Components/InputComponent.h','InputCoreTypes.h'].filter(x=>!c.includes('"'+x+'"'));
+  if (headers.length) c = insert(c,inc.index+inc[0].length,headers.map(x=>'\n#include "'+x+'"').join(''));
+  const result = {};
+  for (const [name,code] of [[cc,c],[ch,h],[wc,w],[wh,u],['ManualReload.cpp',cpp],['ManualReload.h',header]]) {
+    const path = 'Source/ProjectZeroCPP/Variant_Shooter/' + (name === wc || name === wh ? 'Weapons/' : '') + name;
+    result[path] = (files[name]||files[cc]).includes('\r\n') ? code.replace(/\n/g,'\r\n') : code;
+  }
+  return result;
+}
+
+// ZIP with stored (uncompressed) entries, CRC-32 and UTF-8 names.
+function pack(files, encode) {
+  const out = [], index = [];
+  function put(a, n, size = 4) {
+    for (let i=0; i<size; ++i) a.push((n >>> (8*i)) & 255);
+  }
+  for (const [path, text] of Object.entries(files)) {
+    const name = encode(path), data = encode(text), off = out.length;
+    let crc = 0xffffffff;
+    for(const byte of data) {
+      crc ^= byte;
+      for(let bit=0;bit<8;bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    }
+    const entry = [];
+    for(const x of [20,0x800,0,0,33]) put(entry,x,2);
+    for(const x of [~crc,data.length,data.length]) put(entry,x);
+    put(entry,name.length,2); put(entry,0,2);
+    put(out,0x04034b50); out.push(...entry,...name);
+    for(const byte of data) out.push(byte);
+    put(index,0x02014b50); put(index,20,2); index.push(...entry);
+    for(let i=0;i<10;i++) index.push(0);
+    put(index,off); index.push(...name);
+  }
+  const offset = out.length, count = Object.keys(files).length;
+  out.push(...index); put(out,0x06054b50); put(out,0);
+  put(out,count,2); put(out,count,2); put(out,index.length); put(out,offset); put(out,0,2);
+  return new Uint8Array(out);
+}
+
+const cpp = "#include \"ManualReload.h\"\n#include \"ShooterCharacter.h\"\n#include \"Weapons/ShooterWeapon.h\"\n#include \"Weapons/ShooterWeaponHolder.h\"\n#include \"Engine/World.h\"\n#include \"GameFramework/Pawn.h\"\n#include \"TimerManager.h\"\n\nvoid AShooterCharacter::RequestManualReload()\n{\n    if (IsPlayerControlled() && IsValid(CurrentWeapon))\n    {\n        CurrentWeapon->RequestManualReload();\n    }\n}\n\nvoid AShooterWeapon::RequestManualReload()\n{\n    if (!IsValid(PawnOwner) || !PawnOwner->IsPlayerControlled() ||\n        CurrentBullets != 0 || MagazineSize <= 0)\n    {\n        return;\n    }\n\n    FTimerManager& Timers = GetWorld()->GetTimerManager();\n    if (Timers.TimerExists(ManualReloadTimer))\n    {\n        return;\n    }\n\n    // Release a held trigger. Finishing a reload never starts firing.\n    bIsFiring = false;\n    Timers.SetTimer(ManualReloadTimer, this, &AShooterWeapon::FinishManualReload,\n                    ProjectZeroReload::DurationSeconds, false);\n}\n\nvoid AShooterWeapon::FinishManualReload()\n{\n    if (!IsValid(PawnOwner) || !PawnOwner->IsPlayerControlled() ||\n        CurrentBullets != 0 || !WeaponOwner)\n    {\n        return;\n    }\n\n    CurrentBullets = MagazineSize;\n    WeaponOwner->UpdateWeaponHUD(CurrentBullets, MagazineSize);\n}\n\nvoid AShooterWeapon::CancelManualReload()\n{\n    GetWorld()->GetTimerManager().ClearTimer(ManualReloadTimer);\n}\n\nbool AShooterWeapon::CanFireWithAmmo() const\n{\n    return CurrentBullets > 0 &&\n        !GetWorld()->GetTimerManager().TimerExists(ManualReloadTimer);\n}\n\nvoid AShooterWeapon::ConsumeRoundAndUpdateHUD()\n{\n    const bool bPlayer = IsValid(PawnOwner) && PawnOwner->IsPlayerControlled();\n    CurrentBullets = ProjectZeroReload::AfterShot(CurrentBullets, MagazineSize, bPlayer);\n    WeaponOwner->UpdateWeaponHUD(CurrentBullets, MagazineSize);\n}\n";
+const header = "#pragma once\n\nnamespace ProjectZeroReload\n{\n    inline constexpr float DurationSeconds = 2.0f;\n\n    // Only AI keeps the template's automatic refill on the last round.\n    constexpr int AfterShot(int Remaining, int Capacity, bool bPlayer)\n    {\n        if (Remaining <= 0) return 0;\n        if (Remaining == 1 && !bPlayer) return Capacity;\n        return Remaining - 1;\n    }\n\n    static_assert(AfterShot(30, 30, true) == 29);\n    static_assert(AfterShot(1, 30, true) == 0);\n    static_assert(AfterShot(0, 30, true) == 0);\n    static_assert(AfterShot(1, 12, false) == 12);\n}\n";
+const folder = document.getElementById('folder'), statusBox = document.getElementById('status'), save = document.getElementById('save');
+folder.onchange = async () => {
+  save.hidden = true;
+  if (save.href) URL.revokeObjectURL(save.href);
+  const files = {};
+  folder.disabled = true;
+  try {
+    for (const file of folder.files) {
+      if (!/^(ShooterWeapon|ShooterCharacter|ManualReload)\.(h|cpp)$/.test(file.name)) continue;
+      const expected = 'Variant_Shooter/'+(file.name.startsWith('ShooterWeapon.')?'Weapons/':'')+file.name;
+      if (!file.webkitRelativePath.endsWith('/'+expected) && file.webkitRelativePath!==expected) continue;
+      if (files[file.name]!==undefined) throw Error('같은 이름의 파일이 여러 개입니다. Variant_Shooter만 선택하세요.');
+      files[file.name]=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+    }
+    const result = transform(files,cpp,header);
+    const bytes = pack(result,s=>new TextEncoder().encode(s));
+    save.href = URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));
+    statusBox.textContent = '수정 4개 · 추가 2개\n'+Object.keys(result).join('\n');
+    save.hidden = false;
+  } catch (err) {statusBox.textContent='생성 중단 — '+err.message+'\n원본 파일은 변경되지 않았습니다.';}
+  finally {folder.disabled=false;}
+};
+</script></html>
